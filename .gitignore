@@ -1,0 +1,15 @@
+# secrets and signing keys
+*.keystore
+*.jks
+secrets.properties
+# build output
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
+# python
+venv/
+.venv/
+__pycache__/

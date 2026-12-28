@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""rthumb: use an Android phone from the command line, through the RemoteThumb hub.
+
+Python 3.8+, standard library only. Reads from ~/.config/remotethumb/ (or $RTHUMB_CONFIG):
+  token   the hub's token (or $RTHUMB_TOKEN)
+  url     the hub's address if it runs on another machine (or $RTHUMB_URL);
+          without it: http://127.0.0.1:8790 (port from $RTHUMB_PORT)
+  name    who is speaking, shown on notifications (default: this computer's name)
+
+Usage (element numbers N come from the latest `rthumb screen`):
+  screen                       numbered list of what is on the screen
+  tap N | tap X Y | tap "text" tap an element, a point, or the element showing that text
+  longtap N | longtap X Y
+  type N "text"                put text into field N (replaces); type "text" = focused field
+  append N "text"              add text to the end of field N
+  enter                        press the keyboard's enter/send key on the focused field
+  scroll down|up|left|right [N]
+  swipe X1 Y1 X2 Y2 [MS]
+  key back|home|recents|notifications|quick|lock|screenshot|power
+  open <package or app name>   launch an app
+  url <https://...>            open a link
+  settings [ACTION]            open Android settings (e.g. android.settings.WIFI_SETTINGS)
+  appinfo <package>            open the App info page of a package
+  apps [filter]                list installed apps (label | package)
+  shot                         screenshot -> prints the file path (read it to look)
+  sms [N] [from-filter]        last N SMS in the inbox (default 5)
+  notifs [N]                   recent notifications (default 10)
+  clip | clip-set "text"       read / write the clipboard
+  toast "text" | vibrate [MS]
+  speak "text" [--media] [--times N] [--no-buzz] [--lang CODE]
+                               buzz, then read the text aloud (works when locked;
+                               alarm volume, sounds even on silent; --media = media volume;
+                               --lang en, de, ... = voice language, default = the phone's)
+  notify "text" [--title T] [--speak] [--silent]
+                               notification with its own sound, kept in the app's
+                               Notifications list and its widget ("job finished", "X happened").
+                               --speak also reads it aloud, --silent = no sound. If the phone
+                               is offline it retries for up to 90 s.
+  notes [N] | notes read | notes clear
+                               that list (newest first, * = not read yet) / mark all read / empty it
+  info                         model, battery, screen on/locked, permissions
+  a11y [status|on|off]         the app's Accessibility service (off = some banking apps
+                               work, the agent cannot see or tap)
+  wake                         turn the screen on
+  confirm "question"           ask the owner Yes/No on the phone; prints yes or no
+                               (no answer = no; exit code 0 = yes, 3 = no)
+  status                       is the phone connected to the hub
+  diag [N]                     why the connection dropped: battery state and the phone's log
+  raw '{"cmd":"..","args":{..}}'
+Actions (tap, type, scroll, key, open ...) print the new screen afterwards;
+add --no-screen to skip that, --wait MS to wait longer before reading it.
+"""
+import base64
+import json
+import os
+import socket
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+CONFIG = os.path.expanduser(os.environ.get("RTHUMB_CONFIG", "~/.config/remotethumb"))
+
+
+def setting(name, default=None):
+    """$RTHUMB_<NAME>, or the file <config>/<name>, or the default."""
+    v = os.environ.get("RTHUMB_" + name.upper())
+    if not v:
+        try:
+            with open(os.path.join(CONFIG, name)) as f:
+                v = f.read()
+        except OSError:
+            v = default
+    return v.strip() if v else v
+
+
+URL = setting("url", "http://127.0.0.1:" + os.environ.get("RTHUMB_PORT", "8790")).rstrip("/")
+
+
+def sender():
+    return setting("name", socket.gethostname())
+
+
+def check_url():
+    """The token and everything on the phone go to this address, so plain http only to this same computer."""
+    try:
+        u = urllib.parse.urlsplit(URL)
+        host = u.hostname
+    except ValueError:
+        die("the hub address is not valid: check " + os.path.join(CONFIG, "url"))
+    if not host or not (u.scheme == "https" or (u.scheme == "http" and host in ("127.0.0.1", "localhost", "::1"))):
+        die("the hub address must start with https:// (plain http only for 127.0.0.1 or localhost)")
+
+
+def warn_open_token():
+    path = os.path.join(CONFIG, "token")
+    try:
+        if os.name == "posix" and os.stat(path).st_mode & 0o077:
+            print(f"warning: other users of this computer may read the token. Run: chmod 600 {path}", file=sys.stderr)
+    except OSError:
+        pass
+
+
+def call(cmd, args=None, timeout=None):
+    check_url()
+    warn_open_token()
+    token = setting("token")
+    if not token:
+        die("no token: start the hub once, or put its token in " + os.path.join(CONFIG, "token"))
+    body = {"cmd": cmd, "args": args or {}}
+    if timeout:
+        body["timeout"] = timeout
+    req = urllib.request.Request(URL + "/cmd", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
+    try:
+        with urllib.request.urlopen(req, timeout=(timeout or 40) + 15) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return {"ok": False, "error": f"HTTP {e.code}: {e.read()[:200].decode(errors='replace')}"}
+    except urllib.error.URLError as e:
+        return {"ok": False, "error": f"hub unreachable: {e.reason}"}
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": f"no usable answer from the hub: {e}"}
+
+
+def isint(s):
+    try:
+        int(s)
+        return True
+    except ValueError:
+        return False
+
+
+def die(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return 0
+    flags = {"screen": True, "wait": None}
+    rest = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--no-screen":
+            flags["screen"] = False
+        elif a == "--wait":
+            flags["wait"] = int(argv[i + 1])
+            i += 1
+        else:
+            rest.append(a)
+        i += 1
+    c, a = rest[0], rest[1:]
+    args, timeout, cmd = {}, None, c
+
+    def act(d):
+        d["screen"] = flags["screen"]
+        if flags["wait"] is not None:
+            d["wait"] = flags["wait"]
+        return d
+
+    if c == "screen":
+        pass
+    elif c in ("tap", "longtap"):
+        if len(a) == 2 and isint(a[0]) and isint(a[1]):
+            args = act({"x": int(a[0]), "y": int(a[1])})
+        elif len(a) == 1 and isint(a[0]):
+            args = act({"i": int(a[0])})
+        elif a:
+            args = act({"text": " ".join(a)})
+        else:
+            die("tap needs N, X Y, or text")
+        args["long"] = c == "longtap"
+        cmd = "tap"
+    elif c in ("type", "append"):
+        if len(a) >= 2 and isint(a[0]):
+            args = act({"i": int(a[0]), "text": " ".join(a[1:])})
+        elif len(a) >= 1:
+            args = act({"text": " ".join(a)})
+        else:
+            die("type needs text")
+        args["append"] = c == "append"
+        cmd = "type"
+    elif c == "enter":
+        args = act({})
+    elif c == "scroll":
+        args = act({"dir": a[0] if a else "down"})
+        if len(a) > 1:
+            args["i"] = int(a[1])
+    elif c == "swipe":
+        if len(a) < 4:
+            die("swipe X1 Y1 X2 Y2 [MS]")
+        args = act({"x1": int(a[0]), "y1": int(a[1]), "x2": int(a[2]), "y2": int(a[3]),
+                    "ms": int(a[4]) if len(a) > 4 else 350})
+    elif c == "key":
+        if not a:
+            die("key needs a name")
+        args = act({"name": a[0]})
+    elif c == "open":
+        if not a:
+            die("open needs a package or app name")
+        args = act({"target": " ".join(a)})
+        args.setdefault("wait", 1800)
+    elif c == "url":
+        args = act({"url": a[0]})
+        args.setdefault("wait", 1800)
+    elif c == "settings":
+        args = act({"action": a[0] if a else "android.settings.SETTINGS"})
+        args.setdefault("wait", 1500)
+    elif c == "appinfo":
+        args = act({"pkg": a[0]})
+        args.setdefault("wait", 1500)
+    elif c == "apps":
+        args = {"filter": " ".join(a)}
+    elif c == "shot":
+        cmd = "screenshot"
+    elif c == "sms":
+        args = {"n": int(a[0]) if a else 5}
+        if len(a) > 1:
+            args["from"] = a[1]
+    elif c == "notifs":
+        args = {"n": int(a[0]) if a else 10}
+    elif c == "clip":
+        cmd = "clip_get"
+    elif c == "clip-set":
+        cmd, args = "clip_set", {"text": " ".join(a)}
+    elif c == "toast":
+        args = {"text": " ".join(a)}
+    elif c == "speak":
+        # speak "text" [--media] [--times N] [--no-buzz]: read text aloud, also on a locked phone
+        rest, times, stream, buzz, lang = [], 1, "alarm", True, ""
+        it = iter(a)
+        for x in it:
+            if x == "--media": stream = "media"
+            elif x == "--times": times = int(next(it))
+            elif x == "--no-buzz": buzz = False
+            elif x == "--lang": lang = next(it, "")
+            else: rest.append(x)
+        args = {"text": " ".join(rest), "stream": stream, "times": times, "buzz": buzz, "lang": lang, "from": sender()}
+        timeout = 75 * max(1, min(times, 3))
+    elif c == "notify":
+        # notify "text" [--title T] [--speak] [--silent]: sound + status bar + the app's Notifications list
+        rest, title, speak, sound = [], "", False, True
+        it = iter(a)
+        for x in it:
+            if x == "--title": title = next(it, "")
+            elif x == "--speak": speak = True
+            elif x == "--silent": sound = False
+            else: rest.append(x)
+        if not " ".join(rest).strip():
+            die('notify needs text: rthumb notify "The report is ready"')
+        args = {"text": " ".join(rest), "title": title, "speak": speak, "sound": sound, "from": sender()}
+        if speak:
+            timeout = 90
+    elif c == "notes":
+        if a and a[0] in ("read", "clear"):
+            args = {"action": a[0]}
+        elif a and not isint(a[0]):
+            die("notes [N] | notes read | notes clear")
+        else:
+            args = {"action": "list", "n": int(a[0]) if a else 10}
+    elif c == "vibrate":
+        args = {"ms": int(a[0]) if a else 400}
+    elif c == "a11y":
+        action = a[0] if a else "status"
+        if action not in ("status", "on", "off"):
+            die("a11y status|on|off")
+        args = {"action": action}
+    elif c == "diag":
+        args = {"n": int(a[0]) if a else 80}
+    elif c in ("info", "wake", "status"):
+        pass
+    elif c == "confirm":
+        args, timeout = {"text": " ".join(a)}, 150
+    elif c == "raw":
+        o = json.loads(a[0])
+        cmd, args = o["cmd"], o.get("args", {})
+        timeout = o.get("timeout")
+    else:
+        die(f"unknown command {c!r} (rthumb --help)")
+
+    res = call(cmd, args, timeout)
+    if cmd == "notify":
+        # the phone drops off for a few seconds now and then: wait for it instead of losing the message.
+        # Only when it was certainly not delivered (never retry a timeout: it may have arrived).
+        t_end = time.time() + 90
+        while (not res.get("ok") and time.time() < t_end and
+               any(k in str(res.get("error", "")) for k in ("phone is not connected", "hub unreachable"))):
+            time.sleep(6)
+            res = call(cmd, args, timeout)
+    if not res.get("ok"):
+        print("ERROR: " + str(res.get("error", res)))
+        return 1
+    data = res.get("data")
+    if cmd == "screenshot" and isinstance(data, dict):
+        d = os.path.expanduser("~/.cache/remotethumb/shots")
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        for old in os.listdir(d):               # screenshots are private: keep them for one day only
+            old = os.path.join(d, old)
+            if os.path.getmtime(old) < time.time() - 86400:
+                os.remove(old)
+        p = os.path.join(d, time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1000000:06d}.jpg")
+        with open(os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+            f.write(base64.b64decode(data["jpeg_b64"]))
+        print(p)
+        return 0
+    if cmd == "notes" and isinstance(data, dict) and "list" in data:
+        rows = data["list"]
+        print(f"{data.get('unread', 0)} unread, showing {len(rows)}")
+        for r in rows:
+            who = r.get("from") or "agent"
+            kind = " (said aloud)" if r.get("kind") == "voice" else ""
+            head = f" [{r['title']}]" if r.get("title") else ""
+            print(("* " if not r.get("read") else "  ") + time.strftime("%Y-%m-%d %H:%M", time.localtime(r["ts"] / 1000))
+                  + f" {who}{kind}:{head} " + " ".join(str(r.get("text", "")).split()))
+        return 0
+    if isinstance(data, dict):
+        scr = data.pop("screen", None)
+        if c == "confirm":
+            print("yes" if data.get("answer") else "no")
+            return 0 if data.get("answer") else 3
+        if data:
+            txt = data.pop("text", None)
+            if txt is not None and not data:
+                print(txt)
+            elif txt is not None:
+                print(json.dumps(data, ensure_ascii=False))
+                print(txt)
+            else:
+                print(json.dumps(data, ensure_ascii=False, indent=1))
+        else:
+            print("ok")
+        if scr:
+            print("--- screen now ---")
+            print(scr)
+    elif data is None:
+        print("ok")
+    else:
+        print(json.dumps(data, ensure_ascii=False, indent=1) if not isinstance(data, str) else data)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (IndexError, KeyError, StopIteration, ValueError):
+        die("a value is missing or is not a number (rthumb --help)")

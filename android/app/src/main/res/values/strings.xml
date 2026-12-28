@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_desc">Lets an AI agent that you run on your own computer read the screen and tap, type and scroll on this phone. Turn it on only if you run your own RemoteThumb server.</string>
+    <string name="widget_notes_desc">What your agents told you: finished jobs and things that happened, newest on top.</string>
+</resources>
