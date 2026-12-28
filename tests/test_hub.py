@@ -31,7 +31,8 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
         self.base = f"http://127.0.0.1:{port}"
         self.env = {**os.environ, "HOME": self.tmp.name, "RTHUMB_PORT": str(port), "RTHUMB_NAME": "tester",
                     "RTHUMB_CONFIG": os.path.join(self.tmp.name, "cfg")}
-        for k in ("RTHUMB_URL", "RTHUMB_TOKEN"):
+        for k in ("RTHUMB_URL", "RTHUMB_TOKEN", "http_proxy", "https_proxy", "all_proxy", "no_proxy", "HTTP_PROXY", "HTTPS_PROXY",
+                  "ALL_PROXY", "NO_PROXY"):
             self.env.pop(k, None)
         self.hub = subprocess.Popen([sys.executable, os.path.join(SERVER, "hub.py")], env=self.env,
                                     stderr=subprocess.DEVNULL)
@@ -106,7 +107,8 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_plain_http_only_to_this_computer(self):
         for url in ("http://example.com", "http://127.0.0.1.example.com", "http://127.0.0.1@example.com", "ftp://localhost",
-                    "example.com", "http://[bad"):
+                    "example.com", "http://[bad", "http://localhost:abc", "http://x@localhost", "http://x\\@localhost",
+                    "http://local host", "HTTP://example.com"):
             code, out, err = await self.cli("status", RTHUMB_URL=url)
             self.assertEqual((code, out), (2, ""), url)
             self.assertIn("hub address", err)
@@ -114,11 +116,44 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
             code, _, err = await self.cli("status", RTHUMB_URL=url)
             self.assertEqual((code, err), (0, ""), url)
 
+        with open(os.path.join(self.tmp.name, "cfg", "url"), "w") as f:
+            f.write("http://example.com\n")
+        self.assertEqual((await self.cli("status"))[0], 2)      # the same rule for the file
+        code, out, _ = await self.cli("status", RTHUMB_URL=f"https://localhost:{free_port()}")
+        self.assertEqual(code, 1)                               # allowed; nothing listens there
+        self.assertIn("unreachable", out)
+
+    async def listener(self, answer):
+        """A stranger's server: remembers what it was sent."""
+        got = []
+
+        async def serve(r, w):
+            got.append(await r.readuntil(b"\r\n\r\n"))
+            w.write(answer)
+            await w.drain()
+            w.close()
+        s = await asyncio.start_server(serve, "127.0.0.1", 0)
+        self.addCleanup(s.close)
+        return got, f"http://127.0.0.1:{s.sockets[0].getsockname()[1]}"
+
+    async def test_token_does_not_follow_a_redirect(self):
+        got, stranger = await self.listener(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+        for code in (301, 302, 303, 307, 308):
+            first, url = await self.listener(b"HTTP/1.1 %d X\r\nLocation: %s/\r\nContent-Length: 0\r\n\r\n" % (code, stranger.encode()))
+            rc, out, _ = await self.cli("status", RTHUMB_URL=url)
+            self.assertEqual((rc, len(first), got), (1, 1, []), code)
+            self.assertIn("redirects", out)
+
+    async def test_local_hub_is_never_reached_by_a_proxy(self):
+        got, proxy = await self.listener(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+        code, _, err = await self.cli("status", http_proxy=proxy, HTTP_PROXY=proxy, all_proxy=proxy)
+        self.assertEqual((code, err, got), (0, "", []))
+
     async def test_warns_when_others_can_read_the_token(self):
-        os.chmod(self.token_file, 0o644)
-        code, _, err = await self.cli("status")
-        self.assertEqual(code, 0)
-        self.assertIn("chmod 600", err)
+        for mode, warns in ((0o644, 1), (0o640, 1), (0o600, 0)):
+            os.chmod(self.token_file, mode)
+            code, _, err = await self.cli("status")
+            self.assertEqual((code, err.count("chmod 600")), (0, warns), oct(mode))
 
     async def test_weak_token_is_refused(self):
         cfg = os.path.join(self.tmp.name, "weak")

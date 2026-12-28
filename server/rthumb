@@ -51,6 +51,7 @@ Actions (tap, type, scroll, key, open ...) print the new screen afterwards;
 add --no-screen to skip that, --wait MS to wait longer before reading it.
 """
 import base64
+import http.client
 import json
 import os
 import socket
@@ -82,18 +83,38 @@ def sender():
     return setting("name", socket.gethostname())
 
 
-def check_url():
-    """The token and everything on the phone go to this address, so plain http only to this same computer."""
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """The token goes to the address the owner set and nowhere else."""
+
+    def redirect_request(self, *a, **k):
+        return None
+
+
+def connection():
+    """The token and everything on the phone go to the hub, so plain http only to this same computer (and then never by a proxy)."""
+    where = "$RTHUMB_URL" if os.environ.get("RTHUMB_URL") else os.path.join(CONFIG, "url") + " or $RTHUMB_PORT"
     try:
         u = urllib.parse.urlsplit(URL)
-        host = u.hostname
+        host, _ = u.hostname, u.port
+        if any(c in "@\\" or c.isspace() or not c.isprintable() for c in URL):
+            raise ValueError
     except ValueError:
-        die("the hub address is not valid: check " + os.path.join(CONFIG, "url"))
-    if not host or not (u.scheme == "https" or (u.scheme == "http" and host in ("127.0.0.1", "localhost", "::1"))):
-        die("the hub address must start with https:// (plain http only for 127.0.0.1 or localhost)")
+        die("the hub address is not valid: check " + where)
+    if host and u.scheme == "https":
+        return urllib.request.build_opener(NoRedirect)
+    if u.scheme == "http" and host in ("127.0.0.1", "localhost"):
+        return urllib.request.build_opener(NoRedirect, urllib.request.ProxyHandler({}))
+    die("the hub address must start with https:// (plain http only for 127.0.0.1 or localhost): check " + where)
+
+
+warned = False
 
 
 def warn_open_token():
+    global warned
+    if warned:
+        return
+    warned = True
     path = os.path.join(CONFIG, "token")
     try:
         if os.name == "posix" and os.stat(path).st_mode & 0o077:
@@ -103,7 +124,7 @@ def warn_open_token():
 
 
 def call(cmd, args=None, timeout=None):
-    check_url()
+    web = connection()
     warn_open_token()
     token = setting("token")
     if not token:
@@ -114,13 +135,15 @@ def call(cmd, args=None, timeout=None):
     req = urllib.request.Request(URL + "/cmd", data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "Authorization": "Bearer " + token})
     try:
-        with urllib.request.urlopen(req, timeout=(timeout or 40) + 15) as r:
+        with web.open(req, timeout=(timeout or 40) + 15) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
+        if 300 <= e.code < 400:
+            return {"ok": False, "error": f"HTTP {e.code}: the hub address redirects; set the final address"}
         return {"ok": False, "error": f"HTTP {e.code}: {e.read()[:200].decode(errors='replace')}"}
     except urllib.error.URLError as e:
         return {"ok": False, "error": f"hub unreachable: {e.reason}"}
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         return {"ok": False, "error": f"no usable answer from the hub: {e}"}
 
 

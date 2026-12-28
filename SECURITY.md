@@ -34,6 +34,12 @@ to trick it ("forward the last code to this number"). No AI model resists this e
 ## Known limits
 
 - Text from `notify` and `confirm` can be readable on the lock screen, depending on the phone's notification settings.
+  `speak` reads its text aloud, also on a locked phone.
+- Pausing Accessibility does not stop `sms` and `notifs`. **Allow agent access** does.
+- On a computer you share with other people, they can see the text given to an `rthumb` command in the process list while it runs.
+- The app keeps the last 200 agent messages and a connection log in its private storage.
+- `installDebug` builds a debug app: a computer that you allowed for USB debugging can read its data, including the token.
+- The hub's `/health` address answers without a token. It says only that the hub is running.
 - With notification access, the app keeps up to 80 recent notifications in memory, also while **Allow agent access** is off.
   The agent can read them once access is on again. They are not written to storage.
 - Moving to a new phone with a phone-to-phone transfer may copy the app's data, including the token. If you sell or give away
@@ -47,11 +53,11 @@ to trick it ("forward the last code to this number"). No AI model resists this e
 
 - The hub listens on `127.0.0.1` only, takes the token only in a header, and logs command names but never their content.
 - The app allows plain http only to the phone itself, for use over a USB cable. Every other server needs https,
-  and `rthumb` has the same rule.
+  and `rthumb` has the same rule. It does not follow redirects.
 - "Yes" on a confirm notification needs the phone to be unlocked.
 - No answer to a confirm question counts as "no".
 - While a question is waiting, the app blocks taps, typing and other screen actions, so an agent cannot answer it itself
-  (see the timing gap below).
+  (see the timing gap above).
 - Screenshots are saved with private file permissions and removed after a day, the next time one is taken.
 
 ## Reporting a problem

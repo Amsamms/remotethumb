@@ -139,7 +139,8 @@ Android cannot turn accessibility off for just one app, so pause RemoteThumb whi
 
 While it is paused the agent cannot see or touch the screen. If you gave the grant below, the agent is also able to end the
 pause with `rthumb a11y on`; the skill tells it to do that only when you ask. To be certain, turn off **Allow agent access**
-in the app: the phone then refuses every command. Notifications, Yes/No questions and the other commands still work during a pause.
+in the app: the phone then refuses every command. Notifications, Yes/No questions and the other commands still work during a
+pause. That includes `sms` and `notifs`, so the agent can still read a one-time code from your bank if you gave that access.
 
 Without the grant below, turning it back on opens Android's Accessibility page. With it, one tap is enough, and a pause
 ends by itself after 15 minutes (you can change that in the app). Give it once over USB:
@@ -155,14 +156,14 @@ If the app still refuses, check whether another accessibility service is on, suc
 This is how the app works today. Know it before you install:
 
 - **Messages can show on a locked phone.** What an agent sends with `notify` or `confirm` may be readable on the lock screen.
-  To hide it, choose "hide sensitive content" or turn off lock screen notifications for RemoteThumb in Android's settings.
+  `speak` reads its text aloud, also on a locked phone. To hide the text, choose "hide sensitive content" or turn off lock screen notifications for RemoteThumb in Android's settings.
 - **Notifications are still collected while agent access is off.** If you gave notification access, the app keeps up to 80
   recent notifications in memory, also while **Allow agent access** is off. The agent cannot read them then, but it can when
   you turn access back on. To stop it, remove RemoteThumb's notification access in Android's settings.
 - **An agent can end a pause.** With the `WRITE_SECURE_SETTINGS` grant, `rthumb a11y on` turns Accessibility back on. To stop
   the agent completely, turn off **Allow agent access**.
 
-[SECURITY.md](SECURITY.md) has the full list. Read it before you give SMS or notification access.
+[SECURITY.md](SECURITY.md) has the longer list. Read it before you give SMS or notification access.
 
 ## Good to know
 
