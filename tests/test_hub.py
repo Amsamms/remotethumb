@@ -15,6 +15,7 @@ import urllib.request
 import aiohttp
 
 SERVER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "server")
+RTHUMB = os.path.join(os.path.dirname(SERVER), "bin", "rthumb")
 SCREEN = '== app: com.example ==\n[0] Button C "OK" @200,400\n'
 
 
@@ -89,7 +90,7 @@ class HubTest(unittest.IsolatedAsyncioTestCase):
             return await r.json()
 
     async def cli(self, *args, **env):
-        p = await asyncio.create_subprocess_exec(sys.executable, os.path.join(SERVER, "rthumb"), *args,
+        p = await asyncio.create_subprocess_exec(sys.executable, RTHUMB, *args,
                                                  env={**self.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         out, err = await p.communicate()
         return p.returncode, out.decode(), err.decode()

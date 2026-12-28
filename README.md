@@ -1,5 +1,9 @@
 # RemoteThumb
 
+[![tests](https://github.com/amsamms/remotethumb/actions/workflows/tests.yml/badge.svg)](https://github.com/amsamms/remotethumb/actions/workflows/tests.yml)
+[![release](https://img.shields.io/github/v/release/amsamms/remotethumb)](https://github.com/amsamms/remotethumb/releases)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Let Claude Code, or any AI agent that can run a shell command, use your real Android phone from anywhere. No USB cable, no root.
 
 ![Claude Code writes a memory card game, opens it on the phone and wins it by tapping the cards](docs/demo.gif)
@@ -26,6 +30,14 @@ screenshot when the text is not enough.
 > and notifications. That includes one-time codes, private chats and any app you leave open. Use it only with your own
 > phone and your own server, and read [SECURITY.md](SECURITY.md).
 
+## Things to ask
+
+- "Open the page I just built on my phone, tap through it, and fix what looks wrong."
+- "Run the tests. When they finish, tell me the result on my phone."
+- "Read my last five texts and tell me which ones need an answer."
+- "Turn on dark mode and set the screen to switch off after two minutes."
+- "Write a reply to the last message. Ask me on the phone before you send it."
+
 ## How it works
 
 ```
@@ -34,8 +46,8 @@ Android app  -- one WebSocket, opened by the phone -->  hub.py on your computer 
 
 - `android/`: the app. Kotlin, one dependency (OkHttp). It uses Android's Accessibility service to read and tap.
 - `server/hub.py`: a small relay (Python, aiohttp). It stores nothing except its token.
-- `server/rthumb`: the command your agent runs. One file, Python standard library only.
-- `skill/remotethumb/SKILL.md`: instructions and safety rules for Claude Code.
+- `bin/rthumb`: the command your agent runs. One file, Python standard library only.
+- `skills/remotethumb/SKILL.md`: instructions and safety rules for Claude Code.
 
 There is no cloud service and no account. The phone connects out to your hub, so it works on mobile data too.
 
@@ -91,8 +103,8 @@ If Android says "Restricted setting", open the app's App info page, tap the thre
 and try again.
 
 ```bash
-server/rthumb status
-server/rthumb screen
+bin/rthumb status
+bin/rthumb screen
 ```
 
 ### 4. Go wireless
@@ -110,12 +122,19 @@ To run `rthumb` on a different machine than the hub, copy the token to `~/.confi
 
 ### 5. Connect your agent
 
-For Claude Code, put `rthumb` on your PATH and install the skill:
+**Claude Code:** this repo is also a plugin. It adds the `rthumb` command and the skill with the safety rules. Type in Claude Code:
+
+```
+/plugin marketplace add amsamms/remotethumb
+/plugin install remotethumb@remotethumb
+```
+
+Prefer to do it by hand?
 
 ```bash
 mkdir -p ~/.local/bin ~/.claude/skills
-ln -s ~/remotethumb/server/rthumb ~/.local/bin/rthumb
-cp -r ~/remotethumb/skill/remotethumb ~/.claude/skills/
+ln -s ~/remotethumb/bin/rthumb ~/.local/bin/rthumb
+cp -r ~/remotethumb/skills/remotethumb ~/.claude/skills/
 ```
 
 Then ask: "Open the Clock app on my phone and tell me which alarms are on."
@@ -183,6 +202,12 @@ This is how the app works today. Know it before you install:
 - **Pages that cannot be read** (we saw it with Wi-Fi settings on Android 14): `screen` says so. Use `rthumb shot` to see the page.
 - `rthumb` has no unlock command, but an agent that knows your PIN can type it on the lock screen. Never give it your PIN if
   you do not want that.
+
+## Does it work on your phone?
+
+So far it was tested on an Android 14 emulator.
+[Send a phone report](https://github.com/amsamms/remotethumb/issues/new?template=phone-report.yml), good or bad: it takes a
+minute and helps the next person.
 
 ## Tests
 

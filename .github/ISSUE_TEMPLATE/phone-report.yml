@@ -1,0 +1,24 @@
+name: Phone report
+description: Tell others whether RemoteThumb works on your phone.
+title: "[phone] "
+labels: ["phone report"]
+body:
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: "Example: Pixel 8, Android 15"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Does it work?
+      options: ["Everything I tried works", "Partly", "No"]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What works and what does not
+      description: Do not paste tokens, codes, phone numbers or private messages. Check the output of `rthumb diag` and `rthumb screen` before you paste it.

@@ -1,0 +1,10 @@
+{
+  "name": "remotethumb",
+  "description": "Let Claude Code see and use your Android phone: read the screen, tap, type, open apps, ask you Yes or No on the phone. Self-hosted, no root.",
+  "version": "0.1.0",
+  "author": { "name": "amsamms", "url": "https://github.com/amsamms" },
+  "homepage": "https://github.com/amsamms/remotethumb",
+  "repository": "https://github.com/amsamms/remotethumb",
+  "license": "MIT",
+  "keywords": ["android", "phone", "automation", "accessibility", "self-hosted"]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "remotethumb",
+  "description": "The RemoteThumb plugin for Claude Code.",
+  "owner": { "name": "amsamms", "url": "https://github.com/amsamms" },
+  "plugins": [
+    {
+      "name": "remotethumb",
+      "source": "./",
+      "description": "Let Claude Code see and use your Android phone, over your own connection."
+    }
+  ]
+}
