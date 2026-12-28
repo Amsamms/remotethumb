@@ -6,7 +6,8 @@ description: Use the owner's real Android phone with the `rthumb` command. Read 
 # Using the phone
 
 1. `rthumb status` tells you whether the phone is connected.
-2. `rthumb screen` prints numbered elements. Flags: C clickable, E text field, S scrolls, K checkbox, X checked, F focused, D disabled.
+2. `rthumb screen` prints numbered elements. Flags: C clickable, E text field, S scrolls, K checkbox or option, X switched on
+   or selected (`CKX` = selected, `CK` = not selected), F focused, D disabled.
 3. Act on a number from the latest list: `rthumb tap 12`, `rthumb type 7 "text"`, `rthumb scroll down`, `rthumb key back`.
    Every action prints the new screen. The numbers change after each action.
 4. If the list is empty or unclear, run `rthumb shot` and look at the picture it saves.
@@ -20,6 +21,8 @@ description: Use the owner's real Android phone with the `rthumb` command. Read 
 - delete anything, uninstall an app, or clear an app's data
 - do anything with money: purchases, payments, transfers, subscriptions, banking or wallet apps
 - change security settings: screen lock, accounts, passwords, app permissions, developer options
+
+Right before you ask, check on the latest screen that every value is what you are about to say: time, AM or PM, name, amount.
 
 Reading, opening and looking need no confirmation.
 

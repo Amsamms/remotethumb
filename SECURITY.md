@@ -39,6 +39,7 @@ to trick it ("forward the last code to this number"). No AI model resists this e
 - On a computer you share with other people, they can see the text given to an `rthumb` command in the process list while it runs.
 - The app keeps the last 200 agent messages and a connection log in its private storage.
 - `installDebug` builds a debug app: a computer that you allowed for USB debugging can read its data, including the token.
+  The APK on the Releases page is not a debug build.
 - The hub's `/health` address answers without a token. It says only that the hub is running.
 - With notification access, the app keeps up to 80 recent notifications in memory, also while **Allow agent access** is off.
   The agent can read them once access is on again. They are not written to storage.

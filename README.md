@@ -2,6 +2,8 @@
 
 Let Claude Code, or any AI agent that can run a shell command, use your real Android phone from anywhere. No USB cable, no root.
 
+![Claude Code sets an alarm on the phone and asks the owner Yes or No before saving it](docs/demo.gif)
+
 ```
 $ rthumb open Clock
 opened app com.android.deskclock
@@ -39,7 +41,7 @@ There is no cloud service and no account. The phone connects out to your hub, so
 - An Android phone with Android 12 or newer
 - A computer or server with Python 3.8 or newer that runs the hub
 - For use without a cable: an https address for the hub (Tailscale is the easy way, see step 4)
-- To build the app: JDK 17 and the Android SDK (platform 35)
+- Only if you want to build the app yourself: JDK 17 and the Android SDK (platform 35)
 
 ## Setup
 
@@ -56,9 +58,12 @@ venv/bin/python server/hub.py
 The first start makes a random token in `~/.config/remotethumb/token`. To keep the hub running, see
 `server/remotethumb-hub.service`.
 
-### 2. Build and install the app
+### 2. Install the app
 
-Turn on USB debugging on the phone, connect the cable, then:
+Download `RemoteThumb-0.1.0.apk` from the [Releases page](https://github.com/amsamms/remotethumb/releases) on the phone and
+open it. Android asks you to allow installing from your browser. The release page lists the file's SHA-256 checksum.
+
+**Or build it yourself.** Turn on USB debugging on the phone, connect the cable, then:
 
 ```bash
 cd ~/remotethumb/android
@@ -67,6 +72,8 @@ export ANDROID_HOME=~/Android/Sdk      # where your Android SDK is
 ```
 
 ### 3. Try it over the cable
+
+No cable? Go to step 4 first, then come back for the app's **Setup**. With USB debugging on:
 
 ```bash
 adb reverse tcp:8790 tcp:8790
