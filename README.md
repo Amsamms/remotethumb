@@ -150,6 +150,20 @@ adb shell pm grant io.github.amsamms.remotethumb android.permission.WRITE_SECURE
 
 If the app still refuses, check whether another accessibility service is on, such as a password manager or a screen reader.
 
+## Cautions
+
+This is how the app works today. Know it before you install:
+
+- **Messages can show on a locked phone.** What an agent sends with `notify` or `confirm` may be readable on the lock screen.
+  To hide it, choose "hide sensitive content" or turn off lock screen notifications for RemoteThumb in Android's settings.
+- **Notifications are still collected while agent access is off.** If you gave notification access, the app keeps up to 80
+  recent notifications in memory, also while **Allow agent access** is off. The agent cannot read them then, but it can when
+  you turn access back on. To stop it, remove RemoteThumb's notification access in Android's settings.
+- **An agent can end a pause.** With the `WRITE_SECURE_SETTINGS` grant, `rthumb a11y on` turns Accessibility back on. To stop
+  the agent completely, turn off **Allow agent access**.
+
+[SECURITY.md](SECURITY.md) has the full list. Read it before you give SMS or notification access.
+
 ## Good to know
 
 - **The phone goes offline when it sleeps?** Allow "Unrestricted battery" in Setup and keep "Never sleep" on.

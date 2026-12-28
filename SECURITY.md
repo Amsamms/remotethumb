@@ -31,6 +31,18 @@ to trick it ("forward the last code to this number"). No AI model resists this e
   command. **Allow agent access** is the switch that stops everything.
 - Do not leave an agent working unattended in banking, payment or password apps.
 
+## Known limits
+
+- Text from `notify` and `confirm` can be readable on the lock screen, depending on the phone's notification settings.
+- With notification access, the app keeps up to 80 recent notifications in memory, also while **Allow agent access** is off.
+  The agent can read them once access is on again. They are not written to storage.
+- Moving to a new phone with a phone-to-phone transfer may copy the app's data, including the token. If you sell or give away
+  the old phone, erase it. If you are not sure who has a copy, make a new token.
+- Another app on the phone can trigger RemoteThumb's start-up code. It can start the connection service and repair
+  Accessibility if you want it on. It gets no data and no control.
+- A tap sent at the same instant as a confirm question could, in theory, land after the question appears. We have not seen it
+  happen, but do not treat `confirm` as the only protection for something that matters.
+
 ## What the project does
 
 - The hub listens on `127.0.0.1` only, takes the token only in a header, and logs command names but never their content.
@@ -38,7 +50,8 @@ to trick it ("forward the last code to this number"). No AI model resists this e
   and `rthumb` has the same rule.
 - "Yes" on a confirm notification needs the phone to be unlocked.
 - No answer to a confirm question counts as "no".
-- While a question is waiting, the app blocks taps, typing and other screen actions, so an agent cannot answer it itself.
+- While a question is waiting, the app blocks taps, typing and other screen actions, so an agent cannot answer it itself
+  (see the timing gap below).
 - Screenshots are saved with private file permissions and removed after a day, the next time one is taken.
 
 ## Reporting a problem
