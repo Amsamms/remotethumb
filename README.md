@@ -2,7 +2,10 @@
 
 Let Claude Code, or any AI agent that can run a shell command, use your real Android phone from anywhere. No USB cable, no root.
 
-![Claude Code sets an alarm on the phone and asks the owner Yes or No before saving it](docs/demo.gif)
+![Claude Code writes a memory card game, opens it on the phone and wins it by tapping the cards](docs/demo.gif)
+
+*The whole request: "Make me a memory card game with emoji, open it on my phone, and beat it." A real session on an emulator,
+sped up. Claude also had a short note with the page address and the look of the game.*
 
 ```
 $ rthumb open Clock
